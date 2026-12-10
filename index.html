@@ -456,7 +456,7 @@
         <option value="slash">/ スラッシュ</option>
         <option value="sp">空白</option>
         <option value="tab">Tab（★登録画面のフィールド移動テスト用）</option>
-        <option value="nl">改行（★実機で消えるため使用不可）</option>
+        <option value="nl">改行（CR）★単一行の欄では Enter になる</option>
       </select>
     </div>
     <div>
@@ -549,7 +549,7 @@
   <summary>検証用パターン（スキャナのテスト時に開く）</summary>
   <div class="presets" id="presets"></div>
   <p class="hint">
-    実機で確認済み：<b>| は完全に機能する</b>／<b>改行はそのまま消える</b>（項目が繋がり誤読を招く）／
+    実機で確認済み：<b>| は完全に機能する</b>／<b>改行は CR で送る</b>（以前「消える」としていたのは LF を送っていたため。2026-12-10 修正）／
     <b>935バイト・型番v25 まで読み取れる</b>（実運用の問診まるごとは約370バイト）。
   </p>
 </details>
@@ -557,7 +557,7 @@
 <p class="foot">
   このページは通信しません。入力内容は端末の外に出ず、どこにも保存されません。<br>
   QR生成部は python-qrcode と全40バージョン×4誤り訂正レベルで出力一致を確認済み。<br>
-  版: <b>2026-12-10 15a99a8</b>
+  版: <b>2026-12-10 404518a</b>
 </p>
 
 </div>
@@ -1879,7 +1879,10 @@ const ANTICOAG = FORM_CHOICES.choices('anticoag').map((x) => {
 const ONSET = FORM_CHOICES.choices('onset').map((x) => [x.value, x.ja]);
 const MEAL = FORM_CHOICES.choices('meal').map((x) => [x.value, x.ja]);
 
-const SEP_CHAR = { nl: '\n', bar: '|', slash: '/', sp: ' ', tab: '\t' };
+/* ★改行区切りは CR。LF を送っていたのが「実機で改行が消える」の原因だった（2026-12-10）。
+   付属リーダは 0x0A LF を出力しない設定（0x0D CR は Enter キーとして出す）。
+   自前機（HID）でも CR は実際の改行になる。CR なら両方で出る。 */
+const SEP_CHAR = { nl: '\r', bar: '|', slash: '/', sp: ' ', tab: '\t' };
 
 /* ---- 部品を組み立てる ---- */
 
@@ -2091,6 +2094,8 @@ const SOAP_BETWEEN_CHAR = { tab: '\t', cr: '\r', sp: ' ' };
 const soapOn = () => $('soapMode') && $('soapMode').value === 'soap';
 /* ★CR は encodeText が既定で LF に直し、LF はスキャナで消える。keepCR が要る。 */
 const soapCR = () => soapOn() && $('soapBetween').value === 'cr';
+/* CR を含みうるのは「SOAP のつなぎが CR」と「区切りが改行」の2つ。どちらも keepCR が要る。 */
+const needCR = () => soapCR() || $('sep').value === 'nl';
 
 /* O（その場で測った値）。体温は問診の入力を使い回す。 */
 function oItems() {
@@ -2257,7 +2262,7 @@ function render() {
   const text = overrideText !== null ? overrideText : buildText();
   const ec = $('ec').value;
   const cs = qrCharsetNow($('qrCharset'));
-  const enc = encodeText(text, { charset: cs.charset, keepCR: soapCR() });
+  const enc = encodeText(text, { charset: cs.charset, keepCR: needCR() });
   /* ★Tab と CR は目に見えないので、確認欄だけ記号で見せる。
      QR に入るのは元の文字（ここで置き換えたものではない）。 */
   $('out').textContent = deliveredText(enc).replace(/\t/g, ' ⇥ ').replace(/\r/g, ' ⏎\n');
@@ -2297,8 +2302,9 @@ function render() {
 
   const sepv = $('sep').value;
   if (sepv === 'nl') {
-    alerts.push(['warn', '★改行は実機（L-46X→電子カルテ）で消えることを確認済みです。' +
-      '項目が繋がって誤読を招くため、運用では使わないでください。']);
+    alerts.push(['warn', '★改行は CR で送ります（LF は付属リーダが出力しません）。' +
+      '付属リーダでは Enter キーになるため、経過記録のような複数行の欄でだけ使ってください。' +
+      '単一行の欄やダイアログでは確定・次へになります。']);
   } else if (sepv === 'tab') {
     alerts.push(['ok', 'Tab は患者登録画面のフィールド移動を試すための設定です。' +
       'カルテ本文へ貼る通常運用では「|」を使ってください。']);

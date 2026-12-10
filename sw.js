@@ -5,7 +5,7 @@
  *   埋めないと端末が古いページを永久に出し続ける（版ずれの最悪形）。
  *   版が変われば別キャッシュになり、activate で古いものを消す。
  */
-const VERSION = '2026-12-10 15a99a8';
+const VERSION = '2026-12-10 404518a';
 const CACHE = 'er-monshin-' + VERSION;
 
 const ASSETS = [
