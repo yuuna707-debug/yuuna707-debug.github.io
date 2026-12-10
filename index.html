@@ -424,6 +424,32 @@
       <label for="scale">QRの大きさ <span id="scaleVal"></span></label>
       <input type="range" id="scale" min="3" max="14" value="7">
     </div>
+    <!-- ★SOAP形式（2026-11-26）。問診＝S、その場で測った値＝O に分け、あいだに Tab を1文字入れて
+         カルテのフィールドを移す。メルプWEB問診が Bluetooth でやっていることと同じ結果を、
+         いまあるスキャナーだけで出すのが狙い。
+         ★既定は「ひとつづき（従来）」。Tab が実機でフィールドを移すと確かめるまで、
+           患者さんが開く画面の既定は動かさない。 -->
+    <div>
+      <label for="soapMode">形式</label>
+      <select id="soapMode">
+        <option value="plain" selected>ひとつづき（従来）</option>
+        <option value="soap">SOAP（S・Oに分ける）</option>
+      </select>
+    </div>
+    <div id="betweenWrap" hidden>
+      <label for="soapBetween">SとOのあいだ</label>
+      <select id="soapBetween">
+        <option value="tab" selected>Tab（フィールド移動）</option>
+        <option value="cr">改行(CR)</option>
+        <option value="sp">空白</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- O欄の入力。体温は問診の入力（内科の体温）を使い回すので、ここには作らない -->
+  <div class="ctl" id="vitals" hidden>
+    <div><label for="bp">血圧（O欄）</label><input id="bp" placeholder="128/82"></div>
+    <div><label for="pulse">脈拍（O欄）</label><input id="pulse" inputmode="numeric" placeholder="88"></div>
   </div>
 
   <div id="qrbox"></div>
@@ -483,7 +509,7 @@
 <p class="foot">
   このページは通信しません。入力内容は端末の外に出ず、どこにも保存されません。<br>
   QR生成部は python-qrcode と全40バージョン×4誤り訂正レベルで出力一致を確認済み。<br>
-  版: <b>2026-11-24 9f750f8</b>
+  版: <b>2026-12-10 6341764</b>
 </p>
 
 </div>
@@ -1544,6 +1570,77 @@ if (typeof module !== 'undefined') {
 
 </script>
 <script>
+/* SOAP形式の組み立て。4フォーム共通（build.py が <!--SOAP--> に差し込む）。
+ *
+ * ★なぜ要るか
+ *   メルプWEB問診は Bluetooth で「カーソルのある所」へ文字を流し込み、SOAP の S 欄に入れる。
+ *   うちは QR → スキャナ（カルテから見ればキーボード）なので、同じことをするのに要るのは
+ *   **S と O のあいだにフィールドを移す1文字（Tab）を入れること**だけ。新しい機器は要らない。
+ *
+ * ★この部品は振り分けを**しない**。
+ *   どれが S でどれが O かは呼ぶ側が決める。症状から O を推測したりはしない
+ *   （音声版 docs/2026-10-16-soap-voice-spec.md §7 と同じ方針。機械に臨床判断をさせない）。
+ *
+ * ★Tab が本当にフィールドを移すかは**カルテ側しだい**で、実機で確かめるまで分からない。
+ *   だから between は選べるようにしてある（Tab／改行CR／空白）。
+ *   改行は CR なら L-46X →カルテで改行になる実機確認がある（README「改行コード」）。
+ *   LF は消える。ここで '\n' を使ってはいけない。
+ */
+
+/* 表示幅。全角は2、半角は1。血液ガスモードの縦そろえと同じ数え方。
+   ★「何文字目」で揃えると、体温(2文字=4桁) と SpO2(4文字=4桁) がずれる。 */
+function soapWidth(s) {
+  let w = 0;
+  for (const ch of String(s || '')) {
+    const cp = ch.codePointAt(0);
+    /* 半角とみなす範囲: ASCII と 半角カナ。それ以外（℃・①・日本語）は全角。 */
+    w += (cp < 0x80 || (cp >= 0xff61 && cp <= 0xff9f)) ? 1 : 2;
+  }
+  return w;
+}
+
+const SOAP_BETWEEN = ['\t', '\r', ' '];
+
+/* parts: { s: [文字列...], o: [[項目名, 値], ...] }
+   opts : { sep:'|', between:'\t', sLabel:'S:', oLabel:'O:' } */
+function soapText(parts, opts) {
+  parts = parts || {};
+  opts = opts || {};
+  const sep = opts.sep || '|';
+  const between = SOAP_BETWEEN.includes(opts.between) ? opts.between : '\t';
+  const sLabel = opts.sLabel || 'S:';
+  const oLabel = opts.oLabel || 'O:';
+
+  const s = (parts.s || []).filter((x) => x !== null && x !== undefined && String(x) !== '');
+  const o = (parts.o || []).filter((x) => x && x[1] !== null && x[1] !== undefined && String(x[1]) !== '');
+
+  const sBlock = s.length ? sLabel + s.join(sep) : '';
+  if (!o.length) return sBlock;
+
+  let oBlock;
+  if (between === '\r') {
+    /* 1項目1行。項目名の幅をそろえて、値の頭を縦に合わせる。
+       2行目からは見出し（O:）の幅ぶん右へ寄せ、どこまでが O か目で追えるようにする。 */
+    const pad = Math.max(...o.map((x) => soapWidth(x[0])));
+    const indent = ' '.repeat(soapWidth(oLabel));
+    oBlock = o
+      .map((x, i) => (i ? indent : oLabel) + x[0] + ' '.repeat(pad - soapWidth(x[0])) + ' ' + x[1])
+      .join('\r');
+  } else {
+    /* 1行にまとめる。項目のあいだは全角空白。半角空白だと
+       「血圧 128/82 脈拍 88」で項目の切れ目が見えなくなる。 */
+    oBlock = oLabel + o.map((x) => x[0] + ' ' + x[1]).join('　');
+  }
+
+  return sBlock ? sBlock + between + oBlock : oBlock;
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { soapText, soapWidth, SOAP_BETWEEN };
+}
+
+</script>
+<script>
 /* 診療申込書 — 選択肢と、電子カルテへ入れる文字列の組み立て。
  * 画面（moshikomi.html）から切り離してあるのは、node で単体テストするため（tests/test_moshikomi.js）。
  *
@@ -1825,7 +1922,7 @@ function buildText() {
   } else if (branch === 'naika') {
     add('', '【内科】');
     add('症状', join(checked('nSympt').concat($('nSymptOther').value ? [$('nSymptOther').value] : [])));
-    add('体温', $('nTemp').value ? $('nTemp').value + '℃' : '');
+    if (!soapOn()) add('体温', $('nTemp').value ? $('nTemp').value + '℃' : '');   /* SOAP のときは O 欄へ */
     add('発症', onsetText('nOnset'));
     add('周囲の同症状', $('nAround').value);
     add('旅行・渡航', $('nTravel').value);
@@ -1844,7 +1941,28 @@ function buildText() {
   add('かかりつけ', $('primaryDoctor').value);
   add('その他', $('free').value.replace(/\s*\n\s*/g, ' '));
 
-  return items.length ? head + sep + items.join(sep) : head;
+  if (!soapOn()) return items.length ? head + sep + items.join(sep) : head;
+  /* SOAP: 見出し（氏名・生年月日）も S に入れる。取り違えの照合は S 欄でできる必要がある。 */
+  return soapText({ s: [head].concat(items), o: oItems() },
+    { sep: sep, between: SOAP_BETWEEN_CHAR[$('soapBetween').value] });
+}
+
+/* ---- SOAP形式 ----
+   ★振り分けはここでしない。どれが S でどれが O かは buildText が決める。 */
+const SOAP_BETWEEN_CHAR = { tab: '\t', cr: '\r', sp: ' ' };
+const soapOn = () => $('soapMode') && $('soapMode').value === 'soap';
+/* ★CR は encodeText が既定で LF に直し、LF はスキャナで消える。keepCR が要る。 */
+const soapCR = () => soapOn() && $('soapBetween').value === 'cr';
+
+/* O（その場で測った値）。体温は問診の入力を使い回す。 */
+function oItems() {
+  const t = $('nTemp') && $('nTemp').value ? $('nTemp').value + '℃' : '';
+  const clean = (v) => String(v || '').replace(/[|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return [
+    ['体温', t],
+    ['血圧', clean($('bp').value)],
+    ['脈拍', $('pulse').value ? clean($('pulse').value) + '/分' : ''],
+  ];
 }
 
 /* ---- 検証用パターン ---- */
@@ -1976,6 +2094,11 @@ function validationError() {
 }
 
 function render() {
+  /* ★SOAP形式のときだけ O欄の入力とつなぎ方を出す。既定では画面を従来どおりに保つ。 */
+  const soap = soapOn();
+  $('vitals').hidden = !soap;
+  $('betweenWrap').hidden = !soap;
+
   const scale = +$('scale').value;
   $('scaleVal').textContent = '(' + scale + ')';
   $('gOnsetAbs').textContent = $('gOnset').value ? '→ ' + onsetText('gOnset') : '';
@@ -1991,8 +2114,10 @@ function render() {
   const text = overrideText !== null ? overrideText : buildText();
   const ec = $('ec').value;
   const cs = qrCharsetNow($('qrCharset'));
-  const enc = encodeText(text, { charset: cs.charset });
-  $('out').textContent = deliveredText(enc);
+  const enc = encodeText(text, { charset: cs.charset, keepCR: soapCR() });
+  /* ★Tab と CR は目に見えないので、確認欄だけ記号で見せる。
+     QR に入るのは元の文字（ここで置き換えたものではない）。 */
+  $('out').textContent = deliveredText(enc).replace(/\t/g, ' ⇥ ').replace(/\r/g, ' ⏎\n');
 
   if (overrideText === null) {
     const err = validationError();
