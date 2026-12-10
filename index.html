@@ -345,6 +345,18 @@
 <section id="secCommon" hidden>
   <h2>4. お薬・アレルギーなど</h2>
 
+  <!-- ★受診時チェックリスト② （2026-12-10）。血をサラサラにする薬だけを聞いていたので、
+       ほかの病院で出ている薬も聞く。アレルギーは下にあるので作らない（重複）。 -->
+  <div class="row">
+    <div class="field">
+      <label for="otherRx">ほかの病院で出ている薬はありますか</label>
+      <select id="otherRx"></select>
+    </div>
+    <div class="field">
+      <p class="hint" style="margin-top:28px">「あり」の方は、受付で<b>お薬手帳</b>をご用意ください。</p>
+    </div>
+  </div>
+
   <label>血をサラサラにする薬を飲んでいますか（お薬手帳を見て選んでください）</label>
   <div class="chips" id="anticoag"></div>
 
@@ -396,9 +408,45 @@
 
 </section>
 
-<!-- ========== 5. 生成 ========== -->
+<!-- ========== 5. ご希望（受診時チェックリスト） ==========
+     ★他科の医師からの要望（2026-12-10）。聞くだけ聞く欄。
+       検査も処方も決めるのは医師なので、先頭にそう書く。
+     ★アレルギーは「4. お薬・アレルギーなど」にあるので作らない（二度聞くと答えが割れる）。 -->
+<section id="secWish" hidden>
+  <h2>5. ご希望（うかがうだけ）</h2>
+
+  <div class="alert"><b>最終的には医師の判断で決めます。</b>
+    ここでうかがったご希望が、そのまま検査やお薬になるとは限りません。</div>
+  <p class="hint" id="yearEnd" hidden>※年末年始のため、できる検査とお薬に限りがあります。</p>
+
+  <label for="testWishYN">検査のご希望</label>
+  <select id="testWishYN"></select>
+  <div class="chips" id="testWish" hidden></div>
+
+  <label for="antigenDone">コロナ・インフルエンザの検査を、ほかで受けましたか</label>
+  <select id="antigenDone"></select>
+  <div class="row" id="antigenBox" hidden>
+    <div class="field">
+      <label for="antigenWhen">いつ</label>
+      <input type="text" id="antigenWhen" placeholder="例: 昨日">
+    </div>
+    <div class="field">
+      <label for="antigenResult">結果</label>
+      <select id="antigenResult"></select>
+    </div>
+  </div>
+
+  <label for="rxWishYN">お薬のご希望</label>
+  <select id="rxWishYN"></select>
+  <div id="rxWishBox" hidden>
+    <div class="chips" id="rxWish"></div>
+    <input type="text" id="rxWishOther" placeholder="その他（自由に記入）">
+  </div>
+</section>
+
+<!-- ========== 6. 生成 ========== -->
 <section>
-  <h2>5. QRコード</h2>
+  <h2>6. QRコード</h2>
   <div id="formError" class="alert warn" hidden></div>
   <div class="ctl">
     <div>
@@ -509,7 +557,7 @@
 <p class="foot">
   このページは通信しません。入力内容は端末の外に出ず、どこにも保存されません。<br>
   QR生成部は python-qrcode と全40バージョン×4誤り訂正レベルで出力一致を確認済み。<br>
-  版: <b>2026-12-10 6341764</b>
+  版: <b>2026-12-10 15a99a8</b>
 </p>
 
 </div>
@@ -1218,11 +1266,44 @@ if (typeof module !== 'undefined' && module.exports) {
     elimination: pairs([['いつも通り','Normal'],['少ない','Less than usual'],['下痢','Diarrhea'],['便秘','Constipation'],['わからない','Unknown']]),
     energy: pairs([['いつも通り','Normal'],['やや元気がない','Slightly less active'],['元気がない','Less active'],['かなりぐったり','Very lethargic'],['ほとんど動かない','Hardly moves']]),
     intake: pairs([['いつも通り','Normal'],['少し少ない','Slightly less'],['半分くらい','About half'],['ほとんど取れない','Very little'],['全く取れない','None']]),
-    pain: pairs([['0','0 / No pain'],['2','2'],['4','4'],['6','6'],['8','8'],['10','10 / Worst pain']])
+    pain: pairs([['0','0 / No pain'],['2','2'],['4','4'],['6','6'],['8','8'],['10','10 / Worst pain']]),
+
+    /* ---- 受診時チェックリスト（2026-12-10。他科の医師からの要望で「聞くだけ聞く」） ----
+       ★紙のチェックリストの④アレルギーは作らない。成人は algDrug/algFood、
+         小児は allergies で既に聞いており、二度聞くと答えが割れる。
+       ★②他院で処方されている薬は otherRx（成人のみ）。小児は medications で既に聞いている。
+       ★③の対象症状は nSympt と言葉が重なるが、「その症状がある」と「その薬が欲しい」は
+         別の質問なので残す。重なるのは言葉だけ。 */
+    wish: pairs([['あり', 'Yes'], ['なし', 'No'], ['おまかせ', 'Leave it to the doctor']]),
+    testWish: pairs([
+      ['コロナ・インフルエンザ抗原検査', 'COVID-19 / influenza antigen test'],
+      ['血液・尿検査', 'Blood / urine test'],
+      ['画像検査', 'Imaging (X-ray, CT, etc.)'],
+    ]),
+    rxWish: pairs([
+      ['せき', 'Cough'], ['熱・痛み', 'Fever / pain'], ['のどの痛み', 'Sore throat'],
+      ['痰', 'Phlegm'], ['鼻水', 'Runny nose'],
+    ]),
+    antigenDone: pairs([['受けていない', 'Not tested'], ['ほかで受けた', 'Tested elsewhere']]),
+    antigenResult: pairs([['陽性(+)', 'Positive (+)'], ['陰性(-)', 'Negative (-)'], ['わからない', 'Unknown']]),
+    otherRx: pairs([['なし', 'No'], ['あり', 'Yes'], ['わからない', 'Unknown']])
   };
 
-  const adultKeys = ['pid','name','kana','dob','sex','who','first','recv','trigger','reffrom','insurance','branch','symptoms','site','onset','cause','surgery','history','temperature','around','travel','infection','anticoag','allergyDrug','allergyFood','lastMeal','weight','pregnancy','emergencyContact','primaryDoctor','other'];
-  const pediatricKeys = ['pid','name','kana','dob','sex','weight','guardianName','relationship','guardianPhone','emergencyContact','complaint','onset','temperature','symptoms','gestationalWeeks','gestationalTerm','birthWeight','congenital','developmentConcern','vaccinationStatus','lastVaccinationDate','lastVaccine','energy','intake','elimination','seizure','febrileSeizure','rash','pain','medications','allergies','lastMeal','primaryDoctor','other'];
+  /* 年末年始のあいだだけ「できる検査と薬に限りがあります」と出す。
+     ★貼りっぱなしにしないために期間で自動的に消える。期間を変えるならここだけ直す。
+     画面側は ?nenmatsu=1 / 0 で手動にも切り替えられる（実機確認用）。 */
+  const YEAR_END = { fromMonth: 12, fromDay: 28, toMonth: 1, toDay: 4 };
+  function isYearEndHoliday(d) {
+    d = d || new Date();
+    const m = d.getMonth() + 1, day = d.getDate();
+    return (m === YEAR_END.fromMonth && day >= YEAR_END.fromDay) ||
+           (m === YEAR_END.toMonth && day <= YEAR_END.toDay);
+  }
+
+  const adultKeys = ['pid','name','kana','dob','sex','who','first','recv','trigger','reffrom','insurance','branch','symptoms','site','onset','cause','surgery','history','temperature','around','travel','infection','anticoag','allergyDrug','allergyFood','lastMeal','weight','pregnancy','emergencyContact','primaryDoctor','other',
+    'otherRx','testWish','antigenDone','rxWish'];
+  const pediatricKeys = ['pid','name','kana','dob','sex','weight','guardianName','relationship','guardianPhone','emergencyContact','complaint','onset','temperature','symptoms','gestationalWeeks','gestationalTerm','birthWeight','congenital','developmentConcern','vaccinationStatus','lastVaccinationDate','lastVaccine','energy','intake','elimination','seizure','febrileSeizure','rash','pain','medications','allergies','lastMeal','primaryDoctor','other',
+    'testWish','antigenDone','rxWish'];
   const FORM_KEYS = {
     adult: { ja: adultKeys.slice(), en: adultKeys.slice() },
     pediatric: { ja: pediatricKeys.slice(), en: pediatricKeys.slice() }
@@ -1241,7 +1322,8 @@ if (typeof module !== 'undefined' && module.exports) {
   function choices(name) { return SETS[name] || []; }
   function label(item, lang) { return item[lang === 'en' ? 'en' : 'ja']; }
 
-  const api = { SETS, FORM_KEYS, choices, label, stripAccents, lbToKg, fToC, birthWeightToG };
+  const api = { SETS, FORM_KEYS, YEAR_END, isYearEndHoliday,
+    choices, label, stripAccents, lbToKg, fToC, birthWeightToG };
   root.FORM_CHOICES = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -1648,31 +1730,33 @@ if (typeof module !== 'undefined') {
  *   紙と並びが違うと、受付で紙と画面を見比べる職員が迷う。紙を改訂したらここも直す。
  */
 const MOSHIKOMI = {
-  // 今回の来院のきっかけ（複数可）。紙は左右2列。左列→右列の順に読む
+  // 今回の来院のきっかけ（複数可）。
+  // ★紙は左右2列だが、番号は「行ごとに左→右」。1が左・2が右・3が左…なので、
+  //   列ごとに読むと番号とずれる（2026-12-10 に紙の現物で確認して直した）。
   triggers: [
-    '救急車での搬送',
-    '健診・人間ドックの結果（二次検査など）',
-    'ご自宅・職場が近い',
-    '当院ホームページ・SNS・動画を見て',
-    '他の医療機関からの紹介（紹介状あり）',
-    '公的機関・相談窓口からの紹介',
-    '家族・知人からの勧め',
-    '救急・時間外診療（休日・夜間など）',
+    '救急車での搬送',                        // 1
+    '他の医療機関からの紹介（紹介状あり）',  // 2
+    '健診・人間ドックの結果（二次検査など）', // 3
+    '公的機関・相談窓口からの紹介',          // 4
+    'ご自宅・職場が近い',                    // 5
+    '家族・知人からの勧め',                  // 6
+    '当院ホームページ・SNS・動画を見て',     // 7
+    '救急・時間外診療（休日・夜間など）',    // 8
+    // 9 =「その他（　）」は画面側の自由記入欄（triggerOther）
   ],
   accident: [
     '交通事故（自賠責など）',
     '仕事中・通勤途中の病気・ケガ',
   ],
-  // ご希望の受診科。紙の行ごと（左から）
+  // ご希望の受診科。★紙の行のとおり、1行ずつ左から（2026-12-10 に現物で確認）。
+  //   腫瘍内科は最終行の「放射線治療科」と「放射線科（検査）」のあいだ。
+  //   4行目は 眼科 → 小児科 → 小児外科 → 乳腺外科 → 婦人科 の順。
   depts: [
-    '内科', '腎臓高血圧内科', '糖尿病・内分泌代謝内科',
-    '消化器内科', '循環器内科', '呼吸器内科',
-    '脳神経内科', '血液内科', '泌尿器科', '腫瘍内科',
-    '外科', '呼吸器外科', '脳神経外科',
-    '心臓血管外科', '整形外科', '形成外科',
-    '耳鼻咽喉科', '皮膚科', '小児科', '小児外科',
-    '眼科', '婦人科', '乳腺外科',
-    '放射線治療科', '放射線科（検査）', '健診科', '救急科',
+    '内科', '腎臓高血圧内科', '糖尿病・内分泌代謝内科', '消化器内科',
+    '循環器内科', '呼吸器内科', '脳神経内科', '血液内科', '泌尿器科',
+    '外科', '呼吸器外科', '脳神経外科', '心臓血管外科', '整形外科', '形成外科',
+    '耳鼻咽喉科', '皮膚科', '眼科', '小児科', '小児外科', '乳腺外科', '婦人科',
+    '放射線治療科', '腫瘍内科', '放射線科（検査）', '健診科', '救急科',
   ],
   prefs: [
     '北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県',
@@ -1735,21 +1819,30 @@ function buildMoshikomiText(f, sep, now) {
 
   const items = [];
   const add = (k, x) => { x = v(x); if (x) items.push(k ? k + ':' + x : x); };
+  /* ★2026-12-10 方針変更（本人指示「紙に寄せて、空欄にならないように」）。
+     紙の申込書は項目がいつもそこにあり、書かなければ「空欄」として残る。
+     こちらは空の項目を落としていたので、カルテ側に**聞いた形跡すら残らなかった**。
+     「聞いたが答えが無い」と「そもそも項目が無い」は別物なので、紙にある項目は
+     必ず出し、空なら MISSING を入れる。
+     ★ただし勝手に「なし」とは書かない。患者さんが言っていないことを
+       言ったことにしないため（「未記入」は事実、「なし」は作り話になる）。 */
+  const MISSING = '未記入';
+  const addPaper = (k, x) => { x = v(x); items.push(k + ':' + (x || MISSING)); };
 
   add('作成', stamp);
-  add('', f.first);
-  add('受診希望科', join(f.depts || []));
+  if (v(f.first)) add('', f.first); else addPaper('初診・再診', '');
+  addPaper('受診希望科', join(f.depts || []));
   const trig = (f.triggers || []).slice();
   if (v(f.triggerOther)) trig.push('その他（' + v(f.triggerOther) + '）');
-  add('きっかけ', join(trig));
-  add('該当', join(f.accident || []));
-  add('身長', v(f.height) ? v(f.height) + 'cm' : '');
-  add('体重', v(f.weight) ? v(f.weight) + 'kg' : '');
+  addPaper('きっかけ', join(trig));
+  addPaper('該当', join(f.accident || []));
+  addPaper('身長', v(f.height) ? v(f.height) + 'cm' : '');
+  addPaper('体重', v(f.weight) ? v(f.weight) + 'kg' : '');
   const zip = v(f.zip) ? '〒' + v(f.zip) : '';
-  add('住所', [zip, v(f.pref) + v(f.city) + v(f.addr)].filter(Boolean).join(' '));
-  add('電話', f.phone);
+  addPaper('住所', [zip, v(f.pref) + v(f.city) + v(f.addr)].filter(Boolean).join(' '));
+  addPaper('電話', f.phone);
   const emRel = v(f.emRel) ? '（' + v(f.emRel) + '）' : '';
-  add('緊急連絡先', v(f.emPhone) || emRel ? (v(f.emPhone) || '番号未記入') + emRel : '');
+  addPaper('緊急連絡先', v(f.emPhone) || emRel ? (v(f.emPhone) || '番号未記入') + emRel : '');
 
   return [head].concat(items).join(sep);
 }
@@ -1813,6 +1906,23 @@ function mkOptions(selectId, pairs) {
   }
 }
 
+/* ★受診時チェックリスト（2026-12-10）。 */
+const WISH = FORM_CHOICES.choices('wish').map((x) => [x.value, x.ja]);
+mkOptions('otherRx', [['', '—']].concat(FORM_CHOICES.choices('otherRx').map((x) => [x.value, x.ja])));
+mkOptions('testWishYN', [['', '—']].concat(WISH));
+mkOptions('rxWishYN', [['', '—']].concat(WISH));
+mkOptions('antigenDone', [['', '—']].concat(FORM_CHOICES.choices('antigenDone').map((x) => [x.value, x.ja])));
+mkOptions('antigenResult', [['', '—']].concat(FORM_CHOICES.choices('antigenResult').map((x) => [x.value, x.ja])));
+mkChips('testWish', choiceValues('testWish'));
+mkChips('rxWish', choiceValues('rxWish'));
+
+/* 年末年始の注記。期間の中だけ自動で出す（1月になっても貼りっぱなしにしない）。
+   実機確認用に ?nenmatsu=1 / 0 で手動にもできる。期間は choices.js の YEAR_END。 */
+(function () {
+  const q = new URLSearchParams(location.search).get('nenmatsu');
+  $('yearEnd').hidden = q === '1' ? false : q === '0' ? true : !FORM_CHOICES.isYearEndHoliday();
+})();
+
 mkChips('insurance', INSURANCE);
 mkChips('gSympt', G_SYMPT);
 mkChips('gSite', G_SITE);
@@ -1837,6 +1947,7 @@ for (const b of document.querySelectorAll('.branch button')) {
     $('secGeka').hidden = branch !== 'geka';
     $('secNaika').hidden = branch !== 'naika';
     $('secCommon').hidden = false;
+    $('secWish').hidden = false;
     overrideText = null;
     render();
   });
@@ -1888,7 +1999,17 @@ function buildText() {
     ' ' + p(now.getHours()) + ':' + p(now.getMinutes());
 
   const items = [];
-  const add = (k, v) => { if (v) items.push(k ? k + ':' + v : v); };
+  /* ★2026-12-10: 値の中に区切り文字が混ざると、カルテで項目が切れて別の情報に見える。
+     患者さんが自由記入に「|」や改行を入れることは実際にある。Tab は SOAP で
+     「フィールドを移す」キーになったので、混ざると入力欄をまたいで文字が飛ぶ。
+     いま選ばれている区切りも一緒に落とす（「/」を選んでいるときの自由記入）。
+     空白区切りのときだけは空白を残す（文章が潰れるほうが害が大きい）。 */
+  const sepNow = SEP_CHAR[$('sep').value] || '|';
+  const DANGER = new RegExp('[|\\r\\n\\t' + (sepNow === '/' ? '/' : '') + ']+', 'g');
+  const clean = (v) => String(v === null || v === undefined ? '' : v)
+    .replace(DANGER, ' ').replace(/\s+/g, ' ').trim();
+  const items_add = (k, v) => { if (v) items.push(k ? k + ':' + v : v); };
+  const add = (k, v) => items_add(k, clean(v));
   const join = (a) => a.join('、');
 
   // 取り違え防止のため、氏名と生年月日を先頭に置く（貼った瞬間に照合できるように）
@@ -1930,6 +2051,7 @@ function buildText() {
     add('治療中', join(checked('nHx').concat($('nHxOther').value ? [$('nHxOther').value] : [])));
   }
 
+  add('他院の薬', $('otherRx').value);
   add('抗凝固・抗血小板', join(checked('anticoag')));
   const alg = [];
   if ($('algDrug').value) alg.push('薬=' + $('algDrug').value);
@@ -1940,6 +2062,22 @@ function buildText() {
   add('妊娠', $('preg').value + ($('pregWk').value ? '（' + $('pregWk').value + '）' : ''));
   add('かかりつけ', $('primaryDoctor').value);
   add('その他', $('free').value.replace(/\s*\n\s*/g, ' '));
+
+  /* 受診時チェックリストの答え。★まとめて【ご希望】の1項目にする。
+     カルテで「これは患者さんの希望で、指示ではない」と一目で分かるようにするため。 */
+  const wish = [];
+  const tw = $('testWishYN').value;
+  if (tw) wish.push('検査=' + (tw === 'あり' ? (join(checked('testWish')) || 'あり') : tw));
+  if ($('antigenDone').value === 'ほかで受けた') {
+    wish.push('他院の抗原検査=' +
+      ([$('antigenWhen').value, $('antigenResult').value].filter(Boolean).join(' ') || '詳細なし'));
+  }
+  const rw = $('rxWishYN').value;
+  if (rw) {
+    const list = checked('rxWish').concat($('rxWishOther').value ? [$('rxWishOther').value] : []);
+    wish.push('薬=' + (rw === 'あり' ? (join(list) || 'あり') : rw));
+  }
+  add('ご希望', wish.join(' '));
 
   if (!soapOn()) return items.length ? head + sep + items.join(sep) : head;
   /* SOAP: 見出し（氏名・生年月日）も S に入れる。取り違えの照合は S 欄でできる必要がある。 */
@@ -2099,6 +2237,11 @@ function render() {
   $('vitals').hidden = !soap;
   $('betweenWrap').hidden = !soap;
 
+  /* ★ご希望欄。「あり」のときだけ中身を出す。 */
+  $('testWish').hidden = $('testWishYN').value !== 'あり';
+  $('rxWishBox').hidden = $('rxWishYN').value !== 'あり';
+  $('antigenBox').hidden = $('antigenDone').value !== 'ほかで受けた';
+
   const scale = +$('scale').value;
   $('scaleVal').textContent = '(' + scale + ')';
   $('gOnsetAbs').textContent = $('gOnset').value ? '→ ' + onsetText('gOnset') : '';
@@ -2223,6 +2366,7 @@ guardClear($('reset'), {
   $('secGeka').hidden = true;
   $('secNaika').hidden = true;
   $('secCommon').hidden = true;
+  $('secWish').hidden = true;
   overrideText = null;
   touched = false;
   eraBeforeAuto = null;
