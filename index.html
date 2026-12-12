@@ -452,11 +452,11 @@
     <div>
       <label for="sep">項目の区切り</label>
       <select id="sep">
-        <option value="bar" selected>| 縦棒（実機確認済み・推奨）</option>
+        <option value="bar">| 縦棒（1行にまとめる）</option>
         <option value="slash">/ スラッシュ</option>
         <option value="sp">空白</option>
         <option value="tab">Tab（★登録画面のフィールド移動テスト用）</option>
-        <option value="nl">改行（CR）★単一行の欄では Enter になる</option>
+        <option value="nl" selected>改行（CR）★既定。S の欄に貼る</option>
       </select>
     </div>
     <div>
@@ -480,8 +480,8 @@
     <div>
       <label for="soapMode">形式</label>
       <select id="soapMode">
-        <option value="plain" selected>ひとつづき（従来）</option>
-        <option value="soap">SOAP（S・Oに分ける）</option>
+        <option value="plain">ひとつづき（1行にまとめる）</option>
+        <option value="soap" selected>SOAP（S・Oに分ける）★既定</option>
       </select>
     </div>
     <div id="betweenWrap" hidden>
@@ -557,7 +557,7 @@
 <p class="foot">
   このページは通信しません。入力内容は端末の外に出ず、どこにも保存されません。<br>
   QR生成部は python-qrcode と全40バージョン×4誤り訂正レベルで出力一致を確認済み。<br>
-  版: <b>2026-12-11 a31fa73</b>
+  版: <b>2026-12-12 74d82cd</b>
 </p>
 
 </div>
@@ -1879,7 +1879,11 @@ const ANTICOAG = FORM_CHOICES.choices('anticoag').map((x) => {
 const ONSET = FORM_CHOICES.choices('onset').map((x) => [x.value, x.ja]);
 const MEAL = FORM_CHOICES.choices('meal').map((x) => [x.value, x.ja]);
 
-/* ★改行区切りは CR。LF を送っていたのが「実機で改行が消える」の原因だった（2026-12-10）。
+/* ★既定（2026-12-12 本人決定）: **区切り＝改行(CR)・形式＝SOAP・SとOのあいだ＝Tab。**
+     実機で CR の改行と Tab のフィールド移動を確認したうえで切り替えた。読ませ方は
+     **S の欄にカーソルを置く → スキャン → Tab で O へ**。S 欄以外に貼ると Enter が確定・次へになる。
+     ★診療申込書だけは `|` のまま（患者登録画面は単一行の欄で、Enter が走ると困る）。
+   ★改行区切りは CR。LF を送っていたのが「実機で改行が消える」の原因だった（2026-12-10）。
    付属リーダは 0x0A LF を出力しない設定（0x0D CR は Enter キーとして出す）。
    自前機（HID）でも CR は実際の改行になる。CR なら両方で出る。 */
 const SEP_CHAR = { nl: '\r', bar: '|', slash: '/', sp: ' ', tab: '\t' };
@@ -2302,12 +2306,11 @@ function render() {
 
   const sepv = $('sep').value;
   if (sepv === 'nl') {
-    alerts.push(['warn', '★改行は CR で送ります（LF は付属リーダが出力しません）。' +
-      '付属リーダでは Enter キーになるため、複数行を入れられる欄（SOAP の S 欄など）でだけ使ってください。' +
-      '単一行の欄やダイアログでは確定・次へになります。']);
+    alerts.push(['ok', '★SOAP の S 欄にカーソルがあることを確かめてから読み取ってください。' +
+      '改行は Enter キーとして送ります。単一行の欄やダイアログでは確定・次へになります。']);
   } else if (sepv === 'tab') {
     alerts.push(['ok', 'Tab は患者登録画面のフィールド移動を試すための設定です。' +
-      'カルテ本文へ貼る通常運用では「|」を使ってください。']);
+      'カルテ本文へ貼る通常運用では既定（改行）に戻してください。']);
   }
   if (enc.beyondCp932 && enc.beyondCp932.length) {
     alerts.push(['warn', 'Shift-JISに無い文字が含まれています（UTF-8のまま送ります）→ ' +
